@@ -1,0 +1,277 @@
+{
+  "entities": {
+    "EobsAdminMeta": {
+      "title": "EobsAdminMeta",
+      "description": "Private configuration storing the SHA-256 hash of the Chef d'équipe admin access key. Never readable by clients.",
+      "type": "object",
+      "properties": {
+        "keyHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 hex digest of the admin key."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["keyHash", "createdAt"]
+    },
+    "EobsPublicStatus": {
+      "title": "EobsPublicStatus",
+      "description": "Non-sensitive initialization flag and one-way verifier confirming Chef d'équipe setup.",
+      "type": "object",
+      "properties": {
+        "adminConfigured": {
+          "type": "boolean"
+        },
+        "adminVerifier": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["adminConfigured", "adminVerifier", "updatedAt"]
+    },
+    "EobsOfficialDocument": {
+      "title": "EobsOfficialDocument",
+      "description": "Official Charter or Internal Regulations text integrated by the Chef d'équipe.",
+      "type": "object",
+      "properties": {
+        "docType": {
+          "type": "string",
+          "enum": ["charter", "regulations"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "content": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 50000
+        },
+        "versionLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "isIntegrated": {
+          "type": "boolean"
+        },
+        "lastAuditId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["docType", "title", "content", "isIntegrated", "lastAuditId", "updatedAt"]
+    },
+    "EobsDossierInboxItem": {
+      "title": "EobsDossierInboxItem",
+      "description": "Opaque non-PII dossier reference index created atomically alongside a submitted dossier.",
+      "type": "object",
+      "properties": {
+        "dossierId": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 40,
+          "pattern": "^DOSS-[A-Z0-9]{8,32}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["dossierId", "createdAt"]
+    },
+    "EobsDossier": {
+      "title": "EobsDossier",
+      "description": "Confidential participant engagement submission and administrative review status.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 40,
+          "pattern": "^DOSS-[A-Z0-9]{8,32}$"
+        },
+        "nomPrenoms": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "district": {
+          "type": "string",
+          "enum": [
+            "Santiago (Moussadougou)",
+            "Santa Catarina (San Pedro)",
+            "Terra Nova (Gabiadji)",
+            "Foncia (Guéyo)",
+            "Trinidad (Tabou)",
+            "Mât d'Artimon (Méagui)",
+            "San Diego (Sassandra)",
+            "San Salvador (Lobo)",
+            "Discovery (Grand-Béréby)",
+            "Santa Maria (Soubré)"
+          ]
+        },
+        "fonctionUnite": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "telephone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 30
+        },
+        "whatsapp": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 30,
+          "pattern": "^[0-9\\s\\-().+]{6,30}$",
+          "description": "WhatsApp phone number (Ivorian or international format) used for dossier results and integration communications."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160,
+          "description": "Optional legacy email preserved for backward compatibility with earlier dossiers."
+        },
+        "sectionSouhaitee": {
+          "type": "string",
+          "enum": ["Rédaction", "Photographie", "Vidéo", "Graphisme", "Logistique"]
+        },
+        "competencesExperiences": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 3000
+        },
+        "disponibilites": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 1000
+        },
+        "equipementsPersonnels": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "confirmationLecture": {
+          "type": "boolean"
+        },
+        "acceptationReglement": {
+          "type": "boolean"
+        },
+        "declarationEngagement": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Soumis", "En cours d'examen", "À compléter", "Validé", "Non retenu"]
+        },
+        "assignedSection": {
+          "type": "string",
+          "enum": ["", "Rédaction", "Photographie", "Vidéo", "Graphisme", "Logistique"]
+        },
+        "adminComment": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "lastAuditId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "code",
+        "nomPrenoms",
+        "district",
+        "fonctionUnite",
+        "telephone",
+        "whatsapp",
+        "sectionSouhaitee",
+        "competencesExperiences",
+        "disponibilites",
+        "equipementsPersonnels",
+        "confirmationLecture",
+        "acceptationReglement",
+        "declarationEngagement",
+        "status",
+        "assignedSection",
+        "adminComment",
+        "lastAuditId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EobsAdminAudit": {
+      "title": "EobsAdminAudit",
+      "description": "Atomic audit marker written inside the admin secret namespace during administrative mutations.",
+      "type": "object",
+      "properties": {
+        "targetCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "action": {
+          "type": "string",
+          "enum": ["review_dossier", "update_document"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["targetCode", "action", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/eobs_config/admin_meta": {
+      "schema": { "$ref": "#/entities/EobsAdminMeta" },
+      "description": "Write-once private admin SHA-256 verifier. Read denied to all clients."
+    },
+    "/eobs_config/public_status": {
+      "schema": { "$ref": "#/entities/EobsPublicStatus" },
+      "description": "Single public status document confirming admin setup."
+    },
+    "/eobs_documents/{docId}": {
+      "schema": { "$ref": "#/entities/EobsOfficialDocument" },
+      "description": "Official Charter and Internal Regulations documents managed by the Chef d'équipe."
+    },
+    "/eobs_admin_inbox/{dossierId}": {
+      "schema": { "$ref": "#/entities/EobsDossierInboxItem" },
+      "description": "Opaque non-PII submission index for the Chef d'équipe."
+    },
+    "/eobs_dossiers/{dossierId}": {
+      "schema": { "$ref": "#/entities/EobsDossier" },
+      "description": "Confidential participant engagement dossiers keyed by high-entropy dossier ID (no list access)."
+    },
+    "/eobs_admin_registry/{adminKeyHash}/audit/{auditId}": {
+      "schema": { "$ref": "#/entities/EobsAdminAudit" },
+      "description": "Atomic admin mutation proof documents."
+    }
+  }
+}

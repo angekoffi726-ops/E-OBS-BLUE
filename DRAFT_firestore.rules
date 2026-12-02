@@ -1,0 +1,242 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Hardened Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDossierId(dossierId) {
+      return dossierId is string && dossierId.size() >= 12 && dossierId.size() <= 40 && dossierId.matches('^DOSS-[A-Z0-9]{8,32}$');
+    }
+
+    function isValidHash(hash) {
+      return hash is string && hash.size() == 64 && hash.matches('^[a-f0-9]{64}$');
+    }
+
+    function isValidDistrict(district) {
+      return district in [
+        'Santiago (Moussadougou)',
+        'Santa Catarina (San Pedro)',
+        'Terra Nova (Gabiadji)',
+        'Foncia (Guéyo)',
+        'Trinidad (Tabou)',
+        'Mât d\'Artimon (Méagui)',
+        'San Diego (Sassandra)',
+        'San Salvador (Lobo)',
+        'Discovery (Grand-Béréby)',
+        'Santa Maria (Soubré)'
+      ];
+    }
+
+    function isValidSection(sec) {
+      return sec in ['Rédaction', 'Photographie', 'Vidéo', 'Graphisme', 'Logistique'];
+    }
+
+    function isValidDossierStatus(st) {
+      return st in ['Soumis', 'En cours d\'examen', 'À compléter', 'Validé', 'Non retenu'];
+    }
+
+    function hasAdminProof(auditId) {
+      return isValidId(auditId) &&
+        exists(/databases/$(database)/documents/eobs_config/admin_meta) &&
+        existsAfter(/databases/$(database)/documents/eobs_admin_registry/$(get(/databases/$(database)/documents/eobs_config/admin_meta).data.keyHash)/audit/$(auditId));
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidAdminMeta(data) {
+      return data.keys().hasAll(['keyHash', 'createdAt']) &&
+        data.keys().hasOnly(['keyHash', 'createdAt']) &&
+        isValidHash(data.keyHash) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPublicStatus(data) {
+      return data.keys().hasAll(['adminConfigured', 'adminVerifier', 'updatedAt']) &&
+        data.keys().hasOnly(['adminConfigured', 'adminVerifier', 'updatedAt']) &&
+        data.adminConfigured == true &&
+        isValidHash(data.adminVerifier) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOfficialDocument(data, docId) {
+      return data.keys().hasAll(['docType', 'title', 'content', 'versionLabel', 'isIntegrated', 'lastAuditId', 'updatedAt']) &&
+        data.keys().hasOnly(['docType', 'title', 'content', 'versionLabel', 'isIntegrated', 'lastAuditId', 'updatedAt']) &&
+        data.docType == docId &&
+        data.docType in ['charter', 'regulations'] &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        data.content is string && data.content.size() <= 50000 &&
+        data.versionLabel is string && data.versionLabel.size() <= 60 &&
+        data.isIntegrated is bool &&
+        isValidId(data.lastAuditId) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInboxItem(data, dossierId) {
+      return data.keys().hasAll(['dossierId', 'createdAt']) &&
+        data.keys().hasOnly(['dossierId', 'createdAt']) &&
+        data.dossierId == dossierId &&
+        isValidDossierId(data.dossierId) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDossier(data, dossierId) {
+      return data.keys().hasAll([
+          'code', 'nomPrenoms', 'district', 'fonctionUnite', 'telephone',
+          'sectionSouhaitee', 'competencesExperiences', 'disponibilites', 'equipementsPersonnels',
+          'confirmationLecture', 'acceptationReglement', 'declarationEngagement',
+          'status', 'assignedSection', 'adminComment', 'lastAuditId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'code', 'nomPrenoms', 'district', 'fonctionUnite', 'telephone', 'whatsapp', 'email',
+          'sectionSouhaitee', 'competencesExperiences', 'disponibilites', 'equipementsPersonnels',
+          'confirmationLecture', 'acceptationReglement', 'declarationEngagement',
+          'status', 'assignedSection', 'adminComment', 'lastAuditId', 'createdAt', 'updatedAt'
+        ]) &&
+        ('whatsapp' in data || 'email' in data) &&
+        data.code == dossierId &&
+        isValidDossierId(data.code) &&
+        data.nomPrenoms is string && data.nomPrenoms.size() >= 2 && data.nomPrenoms.size() <= 120 &&
+        isValidDistrict(data.district) &&
+        data.fonctionUnite is string && data.fonctionUnite.size() >= 2 && data.fonctionUnite.size() <= 120 &&
+        data.telephone is string && data.telephone.size() >= 6 && data.telephone.size() <= 30 &&
+        (!('whatsapp' in data) || (data.whatsapp is string && data.whatsapp.size() >= 6 && data.whatsapp.size() <= 30 && data.whatsapp.matches('^[0-9\\s\\-().+]{6,30}$'))) &&
+        (!('email' in data) || (data.email is string && data.email.size() >= 5 && data.email.size() <= 160)) &&
+        isValidSection(data.sectionSouhaitee) &&
+        data.competencesExperiences is string && data.competencesExperiences.size() >= 10 && data.competencesExperiences.size() <= 3000 &&
+        data.disponibilites is string && data.disponibilites.size() >= 3 && data.disponibilites.size() <= 1000 &&
+        data.equipementsPersonnels is string && data.equipementsPersonnels.size() <= 1000 &&
+        data.confirmationLecture == true &&
+        data.acceptationReglement == true &&
+        data.declarationEngagement == true &&
+        isValidDossierStatus(data.status) &&
+        (data.assignedSection == '' || isValidSection(data.assignedSection)) &&
+        data.adminComment is string && data.adminComment.size() <= 2000 &&
+        data.lastAuditId is string && data.lastAuditId.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminAudit(data) {
+      return data.keys().hasAll(['targetCode', 'action', 'createdAt']) &&
+        data.keys().hasOnly(['targetCode', 'action', 'createdAt']) &&
+        isValidId(data.targetCode) &&
+        data.action in ['review_dossier', 'update_document'] &&
+        data.createdAt is timestamp;
+    }
+
+    // 4. Collection Rules
+
+    // Admin configuration: private keyHash cannot be read or altered once configured
+    match /eobs_config/admin_meta {
+      allow read: if false;
+      allow create: if !exists(/databases/$(database)/documents/eobs_config/admin_meta) &&
+        isValidAdminMeta(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Public configuration status indicator
+    match /eobs_config/public_status {
+      allow get: if true;
+      allow list: if false;
+      allow create: if !exists(/databases/$(database)/documents/eobs_config/public_status) &&
+        isValidPublicStatus(incoming()) &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/eobs_config/admin_meta);
+      allow update, delete: if false;
+    }
+
+    // Official Charter & Regulations documents (only Chef d'équipe can write via admin audit proof)
+    match /eobs_documents/{docId} {
+      allow get: if docId in ['charter', 'regulations'];
+      allow list: if false;
+      allow create, update: if docId in ['charter', 'regulations'] &&
+        isValidOfficialDocument(incoming(), docId) &&
+        incoming().updatedAt == request.time &&
+        hasAdminProof(incoming().lastAuditId);
+      allow delete: if false;
+    }
+
+    // Opaque non-PII dossier index created atomically alongside a dossier
+    match /eobs_admin_inbox/{dossierId} {
+      allow get: if false;
+      allow list: if resource.data.dossierId is string && resource.data.createdAt is timestamp;
+      allow create: if isValidDossierId(dossierId) &&
+        isValidInboxItem(incoming(), dossierId) &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/eobs_dossiers/$(dossierId));
+      allow update, delete: if false;
+    }
+
+    // Engagement Dossiers: strictly isolated per high-entropy dossier ID; no list queries; no self-approval
+    match /eobs_dossiers/{dossierId} {
+      allow get: if isValidDossierId(dossierId);
+      allow list: if false;
+      allow create: if isValidDossierId(dossierId) &&
+        isValidDossier(incoming(), dossierId) &&
+        'whatsapp' in incoming() &&
+        !('email' in incoming()) &&
+        incoming().status == 'Soumis' &&
+        incoming().assignedSection == '' &&
+        incoming().adminComment == '' &&
+        incoming().lastAuditId == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidDossierId(dossierId) &&
+        isValidDossier(incoming(), dossierId) &&
+        incoming().code == existing().code &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Tier 1: Chef d'équipe review action (verified via atomic admin audit proof)
+          (
+            hasAdminProof(incoming().lastAuditId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'assignedSection', 'adminComment', 'lastAuditId', 'updatedAt'
+            ])
+          ) ||
+          // Tier 2: Participant resubmission action (strictly allowed ONLY when status == 'À compléter')
+          (
+            existing().status == 'À compléter' &&
+            incoming().status == 'Soumis' &&
+            'whatsapp' in incoming() &&
+            incoming().assignedSection == existing().assignedSection &&
+            incoming().adminComment == existing().adminComment &&
+            incoming().lastAuditId == existing().lastAuditId &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'nomPrenoms', 'district', 'fonctionUnite', 'telephone', 'whatsapp',
+              'sectionSouhaitee', 'competencesExperiences', 'disponibilites', 'equipementsPersonnels',
+              'confirmationLecture', 'acceptationReglement', 'declarationEngagement',
+              'status', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /eobs_admin_registry/{adminKeyHash}/audit/{auditId} {
+      allow get, list: if false;
+      allow create: if isValidHash(adminKeyHash) &&
+        isValidId(auditId) &&
+        isValidAdminAudit(incoming()) &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/eobs_config/admin_meta) &&
+        get(/databases/$(database)/documents/eobs_config/admin_meta).data.keyHash == adminKeyHash;
+      allow update, delete: if false;
+    }
+  }
+}

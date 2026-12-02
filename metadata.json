@@ -1,0 +1,6 @@
+{
+  "name": "E-OBS'BLUE — NAVIGATEURS COM",
+  "description": "Espace numérique de découverte, d'orientation et de pré-intégration des Observateurs Bleus au sein de NAVIGATEURS COM.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
